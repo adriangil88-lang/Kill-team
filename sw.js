@@ -1,6 +1,11 @@
-const V='kt-v276',A='kt-assets';
-const CORE=['./','index.html','style.css','app.js','engine.js','ai.js','ai_fploy.json','view3d.js','sandbox.js','gl3d.js','fx.js','peerjs.min.js','tutorial.js','dcrop.js','camp.js','nemesis.js','ground.webp','vground.webp','tyground.webp','twground.webp','vwall.webp','vgrate.webp','sk1c.webp','sk1o.webp','sk2c.webp','sk2o.webp','sk3c.webp','sk3o.webp','skb.webp','skt0.webp','skt1.webp','skt2.webp','sks0.webp','sks1.webp','sks2.webp','mesh26.webp','vkt_A.webp','vkt_B.webp','vkt_C.webp','vkt_D.webp','vkt_E.webp','vkt_F.webp','vkt_G.webp','vkt_H.webp','vkt_I.webp','vkt_J.webp','vkt_K.webp','vkt_L.webp','vkt_M.webp','vkt_N.webp','meshes.json','mesh24.webp','mesh25.webp','data.json','weights.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE).catch(()=>{})).then(()=>self.skipWaiting()))});
+const V='kt-v277',A='kt-assets';
+const CORE=['./','net.js','es.js','es.json','data.json','weights.json','manifest.webmanifest','index.html','style.css','app.js','engine.js','ai.js','ai_fploy.json','view3d.js','sandbox.js','gl3d.js','fx.js','peerjs.min.js','tutorial.js','dcrop.js','camp.js','nemesis.js','ground.webp','vground.webp','tyground.webp','twground.webp','vwall.webp','vgrate.webp','sk1c.webp','sk1o.webp','sk2c.webp','sk2o.webp','sk3c.webp','sk3o.webp','skb.webp','skt0.webp','skt1.webp','skt2.webp','sks0.webp','sks1.webp','sks2.webp','mesh26.webp','vkt_A.webp','vkt_B.webp','vkt_C.webp','vkt_D.webp','vkt_E.webp','vkt_F.webp','vkt_G.webp','vkt_H.webp','vkt_I.webp','vkt_J.webp','vkt_K.webp','vkt_L.webp','vkt_M.webp','vkt_N.webp','meshes.json','mesh24.webp','mesh25.webp','data.json','weights.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
+self.addEventListener('install',e=>{e.waitUntil((async()=>{const c=await caches.open(V);
+    /* 1) núcleo; 2) TODO el código/datos de files.json (js/json/css/html), uno a uno: un fallo no invalida el resto */
+    let extra=[];try{extra=(await (await fetch('files.json',{cache:'no-store'})).json()).filter(f=>/\.(js|json|css|html)$/.test(f))}catch(_){}
+    const all=[...new Set(CORE.concat(extra))];let i=0;
+    const work=async()=>{while(i<all.length){const u=all[i++];try{const r=await fetch(u,{cache:'reload'});if(r.ok)await c.put(new Request(u),r)}catch(_){}}};
+    await Promise.all([work(),work(),work(),work()]);self.skipWaiting()})())});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==A).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const r=e.request; if(r.method!=='GET')return;
