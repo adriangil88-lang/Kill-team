@@ -2049,7 +2049,7 @@ TB.card = q => { const m = $('#modal'); m.classList.toggle('peek', MOB()); $('#m
 /* ============================ PWA ============================ */
 let deferred; addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('#btnInstall').hidden = false; });
 $('#btnInstall').onclick = async () => { if (deferred) { deferred.prompt(); deferred = null; $('#btnInstall').hidden = true; } };
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });
 
 /* ============================ ARRANQUE ============================ */
 (async function init() {
