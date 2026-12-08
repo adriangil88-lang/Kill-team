@@ -1344,7 +1344,7 @@ function openTurn() {
   const s = G.s, o = s.ops[s.act.op]; G.ui.mode = 'turn'; G.ui.turn = { op: o.i, deg: 45 }; const m = $('#modal'); m.classList.toggle('peek', MOB());
   $('#modalBox').innerHTML = `<button class="icon x" id="mx">✕</button><h3 style="margin:4px 0">Girar · ${H(G.names[o.i])}</h3><div class="sprrow">Pivote <input type="range" min="-45" max="45" step="5" value="45" id="trnR"><span id="trnV">45°</span></div><div class="row"><button class="btn ok" id="trnOk">Girar</button></div>`;
   $('#mx').onclick = () => { G.ui.turn = null; G.ui.mode = null; closeModal(); };
-  $('#trnR').oninput = e => { G.ui.turn.deg = +e.target.value; $('#trnV').textContent = G.ui.turn.deg + '°'; };
+  const trnChk = () => { const ok = E.turnLegal(s, o, G.ui.turn.deg); $('#trnV').textContent = G.ui.turn.deg + '°' + (ok ? '' : ' (solapa otra peana)'); $('#trnOk').disabled = !ok; }; $('#trnR').oninput = e => { G.ui.turn.deg = +e.target.value; trnChk(); }; trnChk();
   $('#trnOk').onclick = () => { const d = G.ui.turn.deg; G.ui.turn = null; G.ui.mode = null; closeModal(); dispatch({ t: 'turn', deg: d }); };
   m.hidden = false;
 }

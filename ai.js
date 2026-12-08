@@ -188,7 +188,7 @@ export function candidates(s) {
       best(c => { let m = 99; foes.forEach(e => { m = Math.min(m, E.D(c.r, e)); }); return Math.abs(m - 8); }, 2); for (let i = 0; i < 2 && cand.length; i++) pick.set(cand[Math.floor(Math.random() * cand.length)], 1);
       for (const c of pick.keys()) { const fe = foes.sort((x, y) => E.D(c.r, x) - E.D(c.r, y))[0]; let fin = 0; if (fe) { const ang = Math.atan2(fe.y - c.r.y, fe.x - c.r.x) - c.r.fa; let dg = ((ang * 180 / Math.PI + 540) % 360) - 180; fin = Math.max(-45, Math.min(45, Math.round(dg))); } out.push({ t: 'spr', plan: { legs: c.pl.legs, fin } }); }
     } else if (k === 'turn') {
-      const fe = s.ops.filter(e => e.alive && e.p !== o.p && !e.ug).sort((x, y) => E.D(o, x) - E.D(o, y))[0]; if (fe) { const ang = Math.atan2(fe.y - o.y, fe.x - o.x) - (o.fa || 0); const dg = ((ang * 180 / Math.PI + 540) % 360) - 180; const d = Math.max(-45, Math.min(45, Math.round(dg))); if (Math.abs(d) >= 5) out.push({ t: 'turn', deg: d }); }
+      const fe = s.ops.filter(e => e.alive && e.p !== o.p && !e.ug).sort((x, y) => E.D(o, x) - E.D(o, y))[0]; if (fe) { const ang = Math.atan2(fe.y - o.y, fe.x - o.x) - (o.fa || 0); const dg = ((ang * 180 / Math.PI + 540) % 360) - 180; const d = Math.max(-45, Math.min(45, Math.round(dg))); { let dd = d; while (Math.abs(dd) >= 5 && !E.turnLegal(s, o, dd)) dd -= Math.sign(dd) * 5; if (Math.abs(dd) >= 5) out.push({ t: 'turn', deg: dd }); } }
     } else if (k === 'guard') {
       if (s.ops.some(e => e.alive && e.p !== o.p && E.D(o, e) < 16)) out.push({ t: 'ga' });
     } else if (k === 'tac') {
