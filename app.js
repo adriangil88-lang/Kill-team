@@ -218,7 +218,7 @@ function initMenu() {
   $$('#modeCards [data-mode]').forEach(b => b.onclick = () => { const t = $('#segMode [data-v=' + b.dataset.mode + ']'); if (t) t.click(); markModes(); });
   $$('#segMode [data-v]').forEach(b => b.addEventListener('click', () => setTimeout(markModes, 0)));
   markModes();
-  $('#btnAbout').onclick = () => { $('#modalBox').innerHTML = `<button class="icon x" id="mx" aria-label="Cerrar">✕</button><h2>Acerca de los datos</h2><p class="hint">${H(ABOUT_TXT)}</p>`; $('#modal').hidden = false; $('#mx').onclick = closeModal; };
+  { const bg = $('#btnGallery'); if (bg) bg.onclick = openGalleryPicker; } $('#btnAbout').onclick = () => { $('#modalBox').innerHTML = `<button class="icon x" id="mx" aria-label="Cerrar">✕</button><h2>Acerca de los datos</h2><p class="hint">${H(ABOUT_TXT)}</p>`; $('#modal').hidden = false; $('#mx').onclick = closeModal; };
   showHome();
 
   if ($('#aopChk')) $('#aopChk').onchange = e => { $('#aopRow').hidden = !e.target.checked; };
@@ -1934,6 +1934,27 @@ function startSandbox() {
   $('#menu').classList.remove('active'); $('#game').classList.remove('active'); $('#table').classList.add('active');
   TB.resize(); TB.open(s, names); TB.start(); tUI();
   $('#tCust').hidden = !SBC.on; if (SBC.on) { $('#cW').value = E.BW; $('#cH').value = E.BH; $('#tTer').classList.add('on'); sbcSave(); }
+}
+/* Galería de miniaturas: elige una banda y muestra TODAS sus miniaturas en 3D (reutiliza la Mesa libre: giro, zoom, carta con doble toque) */
+function startGallery(tid) {
+  const t = teamById(tid); if (!t) return; const ids = t.ops.map(o => o.id), n = ids.length;
+  const cols = Math.max(1, Math.min(n, Math.ceil(Math.sqrt(n * 1.7)))), rows = Math.ceil(n / cols), gap = 3.2;
+  const bw = Math.max(16, Math.ceil(cols * gap + 4)), bh = Math.max(12, Math.ceil(rows * gap + 4));
+  const setup = { seed: 7, teams: [{ id: t.id, ops: ids }, { id: t.id, ops: [ids[0]] }], custom: { bw, bh, t: [], o: null } };
+  const s = E.newGame(setup, DB); if (!s.custom) return toast('No se pudo abrir la galería');
+  s.objs = []; s.zones = []; const mine = s.ops.filter(o => o.p === 0); const extra = s.ops.filter(o => o.p !== 0);
+  extra.forEach(o => { o.alive = false; o.x = -50; o.y = -50; });
+  mine.forEach((o, k) => { const r = Math.floor(k / cols), c = k % cols, inRow = Math.min(cols, n - r * cols); o.x = E.BW / 2 + (c - (inRow - 1) / 2) * gap; o.y = E.BH / 2 + (r - (rows - 1) / 2) * gap; o.z0 = 0; });
+  const names = s.ops.map(op => { const same = s.ops.filter(x => x.p === op.p && x.role === op.role); return op.role + (same.length > 1 ? ' ' + String.fromCharCode(65 + same.indexOf(op)) : ''); });
+  SBC.on = false; $('#menu').classList.remove('active'); $('#game').classList.remove('active'); $('#table').classList.add('active'); closeModal();
+  TB.resize(); TB.open(s, names); TB.terrainEdit = false; TB.start(); tUI(); $('#tCust').hidden = true;
+  toast(esTeamName(t) + ': ' + n + ' miniaturas · arrastra para girar, rueda para acercar, doble toque en una miniatura para ver su carta', 5200);
+}
+const esTeamName = t => { const n = ESM.esTeam(t.id); return n && n !== t.id ? n : t.name; };
+function openGalleryPicker() {
+  const opts = DB.filter(t => t.ops && t.ops.length && !/_npo$|^nem_anj$/.test(t.id)).map(t => `<option value="${H(t.id)}">${H(esTeamName(t))} (${t.ops.length})</option>`).join('');
+  $('#modalBox').innerHTML = `<button class="icon x" id="mx" aria-label="Cerrar">✕</button><h2>Ver miniaturas de una banda</h2><p class="hint">Elige una banda para ver todas sus miniaturas en 3D.</p><select id="gpSel" class="qsel" style="width:100%">${opts}</select><div class="acts"><button class="btn" id="gpGo">Ver miniaturas</button></div>`;
+  $('#modal').hidden = false; $('#mx').onclick = closeModal; $('#gpGo').onclick = () => startGallery($('#gpSel').value);
 }
 // Línea de visión (libro, pág. 51 y 55): en 2D si los agentes están a la misma altura; en 3D si hay diferencia de altura (terreno Aventajado).
 // Visible = línea recta sin obstrucciones desde la cabeza del agente hasta cualquier parte del blanco (se ignoran las peanas).
