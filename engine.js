@@ -2707,6 +2707,10 @@ function ccTurn(s, o, to) { // cambia de tipo de agente: mismo agente, nueva fic
   if (to === 'torment') { G.tt = (G.ttTP === s.tp ? G.tt : 0) + 1; G.ttTP = s.tp; G.t1 = true; } else G.m1 = true;
   o.cct = to; o.id = d.id; o.name = d.name; o.role = d.role; o.br = baseR(d); o.bh = baseH(d); o.kw = d.kw.slice(); o.W = d.wounds; o.w = Math.max(1, d.wounds - lost); o.apl = d.apl; o.move = d.move; o.save = d.save;
   o.weapons = d.w.map(w => ({ ...w, rules: parseRules(w.wr) })); o.img = d.img;
+  { // la peana nueva puede ser mayor: si solapa con otra peana o con terreno, se desplaza lo mínimo hasta un hueco libre (las peanas no pueden solaparse)
+    const bad = (x, y) => { const q = { ...o, x, y }; if (blocked(s.terrain, x, y, Math.max(bR(o), o.bh || 0) * 0.98)) return true; return s.ops.some(e => e !== o && e.alive && !e.ug && (e.z || 0) === (o.z || 0) && Math.hypot(e.x - x, e.y - y) < bRp(e, q) - 0.01); };
+    if (bad(o.x, o.y)) { let best = null, bd = 1e9; for (let r = 0.05; r <= 2.5 && !best; r += 0.05) for (let a = 0; a < 360; a += 10) { const x = o.x + r * Math.cos(a * Math.PI / 180), y = o.y + r * Math.sin(a * Math.PI / 180); if (x < 0.5 || y < 0.5 || x > BW - 0.5 || y > BH - 0.5 || bad(x, y)) continue; if (r < bd) { bd = r; best = [x, y]; } } if (best) { o.x = best[0]; o.y = best[1]; o.zOk = null; emit(s, { k: 'feq', op: o.i, id: 'Mutación: la peana mayor se desplaza ' + bd.toFixed(2) + '" para no solapar' }); } }
+  }
   emit(s, { k: 'ccturn', op: o.i, to });
 }
 function ccDoMutate(s, o, k) { // MUTAR: Devotee→Mutante, Mutante→Tormento o recupera hasta 1D3+1 heridas
@@ -4067,6 +4071,7 @@ function vantW(s, o, w, t) { // Vantage: Precisa 1 (≥2" por debajo) o 2 (≥4"
   if (w.m || !t || !(onVantage(s, o) || o.ocelli) || t.order !== 'engage') return w; const dz = (o.z || 0) + (o.ocelli ? 3 : 0) - (t.z || 0); const a = dz >= 4 ? 2 : dz >= 2 ? 1 : 0;
   return a > (w.rules.accurate || 0) ? { ...w, rules: { ...w.rules, accurate: a } } : w;
 }
+export const TRACE = { on: false };
 export function wEff(s, o, w, t) { // Némesis: rasgos que modifican armas (Furia, Letalidad a corto alcance, Concentrarse en un blanco)
   let r = wEffB(s, o, w, t); if (t && t.nem && t.p !== o.p && !r.m && (t.ntraits || []).includes('shrouded') && dist(t, o) - bR(t) - bR(o) > 8 && r.rules && (r.rules.balanced || r.rules.ceaseless || r.rules.relentless)) r = { ...r, rules: { ...r.rules, balanced: false, ceaseless: false, relentless: false } }; /* Ocultación (Némesis): más de 8" no se repiten dados de ataque */ if (s.nj === 3 && o && o.p === 1 && o.njNew === s.tp && r.rules && !(r.rules.accurate >= 1)) r = { ...r, rules: { ...r.rules, accurate: 1 } }; /* Ventaja de emboscada (Nemesis 3): NPO desplegado este PI → Precisa 1 */ if (!o || !o.nem) return r; const tr = o.ntraits || []; let rules = { ...(r.rules || {}) }, hit = r.hit, ch = false;
   if (o.allegiance === 'ork') { ch = true; if (r.m) rules.severe = true; else hit = Math.min(6, hit + 1); } // ¡Waaagh! (Némesis ORKO)
@@ -7734,6 +7739,7 @@ function rollAttack0(s, atk, w, hitStat, p, obsc, tgt) {
   const no3 = !!(s.fx && w.m && tgt && isGP(s, tgt) && !hasKw(tgt, 'MUTOID VERMIN') && gamOn(s, tgt.p, 'rust')); // Rust Emanations: no se retienen los 3
   const cls = r => (no3 && r === 3) ? 'm' : (r === 6 || (r >= crit && r >= hitStat && r !== 1)) ? 'c' : (r >= hitStat && r !== 1) ? 'n' : 'm';
   for (let i = 0; i < n; i++) { const r = d6(s); dice.push({ r, c: cls(r) }); }
+  if (TRACE.on) dice.forEach(d => { let c = d.c, r = d.r; d.mod = []; const ln = () => ((new Error().stack.split('\n')[3] || '').match(/:(\d+):\d+\)?$/) || [])[1]; Object.defineProperty(d, 'c', { get: () => c, set: v => { if (v !== c) d.mod.push('c' + ln()); c = v; }, enumerable: true }); Object.defineProperty(d, 'r', { get: () => r, set: v => { if (v !== r) d.mod.push('r' + ln()); r = v; }, enumerable: true }); });
   const bzMaxA = !!(s.bz && n > 0 && bzTry(s, p, 'b_maxA', true, n >= 3 && hitStat >= 4, '')); if (bzMaxA) dice.forEach(d => { d.r = Math.max(hitStat, 2); d.c = 'n'; }); // Blood: Max Success Attack
   const fl1 = !!(s.fx && tgt && isNC(s, tgt) && tgt.p !== p && feqOn(s, tgt.p, 'flayed') && dist(atk, tgt) - bR(atk) - bR(tgt) <= 2) || !!(s.fx && tgt && isEX(s, tgt) && tgt.p !== p && feqOn(s, tgt.p, 'exlumen') && dist(atk, tgt) - bR(atk) - bR(tgt) <= 2) || !!(s.fx && tgt && isBD(s, tgt) && tgt.p !== p && bdTok(tgt) && feqOn(s, tgt.p, 'bdtroph') && dist(atk, tgt) - bR(atk) - bR(tgt) <= 2); // Flayed Skin / Strobing Phosphor-Lumen: no se repiten los 1
   const reroll = (d) => { if (fl1 && d.r === 1) return; if (s.ao === 6 && am2Emis(s, atk)) return; s.dlabel = 'Repetición de ataque'; d.r = d6(s); d.c = cls(d.r); d.rr = true; };
@@ -7845,6 +7851,7 @@ function rollDefence0(s, tgt, w, cover, pierce) {
   const undA = (s.fx && !w.m && isHT(s, tgt) && gamOn(s, tgt.p, 'undying') && auto === 0 && nd - sk > 0) ? 1 : 0; // Undying Androids
   const tyM = ((s.ty || s.ao === 5) && s.evx && s.evx.miasma && shA && !w.m && dist(shA, tgt) - bR(shA) - bR(tgt) > 8) ? 1 : 0; /* Typhon · Miasma de esporas: un dado de defensa adicional a más de 8" */
   for (let i = 0; i < nd + tyM - auto - sk - undA; i++) { const r = d6(s); dice.push({ r, c: soul ? (r === 1 ? 'c' : (r <= effApl(tgt) && r !== 6) ? 'n' : 'm') : (r === 6 || (r >= 5 && s.fx && (ctOn(s, tgt, 'hardy') || (s.team[tgt.p] === 'ratling' && (hasKw(tgt, 'OGRYN') || hasKw(tgt, 'BULLGRYN')) && !w.m && feqOn(s, tgt.p, 'improv'))))) ? 'c' : (r >= sv && r !== 1 ? 'n' : 'm') }); }
+  if (TRACE.on) dice.forEach(d => { let c = d.c, r = d.r; d.mod = []; const ln = () => ((new Error().stack.split('\n')[3] || '').match(/:(\d+):\d+\)?$/) || [])[1]; Object.defineProperty(d, 'c', { get: () => c, set: v => { if (v !== c) d.mod.push('c' + ln()); c = v; }, enumerable: true }); Object.defineProperty(d, 'r', { get: () => r, set: v => { if (v !== r) d.mod.push('r' + ln()); r = v; }, enumerable: true }); });
   const bzMaxD = !!(s.bz && !w.m && dice.length > 0 && bzTry(s, tgt.p, 'z_maxD', true, dice.length >= 3, '')); if (bzMaxD) dice.forEach(d => { d.r = Math.max(sv, 2); d.c = 'n'; }); // Zeal: Max Success Defence
   if ((s.ty || s.ao === 5) && s.evx && s.evx.lurk && tgt.p === (s.npoP ?? 1) && shA && shA.p !== (s.npoP ?? 1) && !w.m) { const d0 = dice.find(d => d.c === 'm'); if (d0) { d0.r = d6(s); d0.c = d0.r === 6 ? 'c' : (d0.r >= sv && d0.r !== 1 ? 'n' : 'm'); d0.rr = true; } } /* Typhon · Acecho */
   if (s.fx && isKas(s, tgt) && gamOn(s, tgt.p, 'cover') && cover && !noRR(s, tgt)) { const d0 = dice.find(d => d.c === 'm'); if (d0) { d0.r = d6(s); d0.c = d0.r === 6 ? 'c' : (d0.r >= sv && d0.r !== 1 ? 'n' : 'm'); d0.rr = true; } }
@@ -7915,7 +7922,7 @@ function rollDefence0(s, tgt, w, cover, pierce) {
   if (s.bz && !w.m && !bzMaxD) { const rrB = d => { d.r = d6(s); d.c = d.r === 6 ? 'c' : (d.r >= sv && d.r !== 1 ? 'n' : 'm'); d.rr = true; }; if (!noRR(s, tgt) && dice.filter(d => d.c === 'm' && !d.rr).length >= 2 && bzTry(s, tgt.p, 'z_rrD', true, true, '')) dice.forEach(d => { if (d.c === 'm' && !d.rr) rrB(d); }); if (dice.some(d => d.c === 'n') && bzTry(s, tgt.p, 'z_critD', true, true, '')) dice.find(d => d.c === 'n').c = 'c'; } // Zeal: Re-roll / Critical Defence
   const vc = (camo && auto > 0) ? auto : ((s.vantCov && s.vantPick !== 'extra') || (s.rgPick === 'crit' && !s.vantCov)) && auto > 0 ? 1 : 0; // Vantage: el defensor guarda su salvación de cobertura como éxito crítico (Camouflaged: todas)
   const sc = dice.filter(d => d.c === 'c').length + vc, sn = dice.filter(d => d.c === 'n').length + auto - vc + (nd - auto >= 1 ? sk : 0) + undA;
-  return { dice, sn, sc, cover: !!auto };
+  return { dice, sn, sc, cover: !!auto, acct: { nd, auto, sk, undA, tyM, nr: dice.length, sv, ...(TRACE.on ? { ml: [...new Set(dice.flatMap(d => d.mod || []))], dc: dice.map(d => d.c + (d.rr ? 'r' : '') + (d.fix ? 'f' : '')), vc } : {}) } };
 }
 function allocateSI(hits, sv, w) { // Survival Instincts: éxito normal bloquea 1 crítico; éxito crítico bloquea 2 éxitos cualesquiera
   const { n, c } = hits; const dn = w ? w.d : 1, dc = w ? w.cd : 2; let best = null;
@@ -8011,7 +8018,7 @@ function shootSeq(s, o, tg, w, hs, cov, obs, out) {
   if (s.fx && isPM(s, o) && dealt > 0 && tg.alive && tg.p !== o.p && (/poison/i.test(w.wr || '') || (/^(boltgun|bolt pistol)$/i.test(w.n) && feqOn(s, o.p, 'prounds')))) pmPoison(s, tg, o.p); // Poison (Plague Marines)
   else if (left.c > 0 && dealt > 0 && tg.alive && /poison|terrorchem/i.test(w.wr || '')) tg.poison = true; // Veneno
   if (s.fx && left.c > 0 && dealt > 0 && tg.alive && /mindburn/i.test(w.n || '') && isWC(s, o)) { for (const e of s.ops) if (e.mburn && e.mburnP === o.p) e.mburn = false; tg.mburn = true; tg.mburnP = o.p; tg.mburnArm = false; } // *Mindburn: Impacto 1 peor hasta el final de su siguiente activación
-  out.push({ t: tg.i, dmg: dealt, def: df.dice.map(d => d.r), cover: df.cover, left, obsc: !!obs });
+  out.push({ t: tg.i, dmg: dealt, def: df.dice.map(d => d.r), cover: df.cover, left, obsc: !!obs, pre: left.n * w.d + left.c * w.cd, dd: df.acct, ds: [df.sn, df.sc] });
   return atk;
 }
 function xfGain(s, o, t) { // Crossfire (Brood Brothers): tras resolver sus dados de ataque, el enemigo que sigue en pie gana una ficha
@@ -8099,7 +8106,7 @@ function resolveShoot0(s, o, t, w, ctx) {
   let hotOn = w.rules.hot; // Revolting Technology (Gellerpox): el arma gana Hot; si ya lo tenía, el defensor puede sumar/restar 1 a la tirada
   if (!hotOn && s.fx && isGP(s, t) && fpTry(s, t.p, 'revolt')) hotOn = true;
   if (hotOn) { let r = d6(s); if (w.rules.hot && s.fx && isGP(s, t) && ((r === hs) || (r < hs && r + 1 < hs)) && fpTry(s, t.p, 'revolt')) r = r === hs ? r - 1 : r + 1; if (r < hs) { const self = damage(s, o, r * 2, { p: 1 - o.p, i: -1 }); emit(s, { k: 'hot', op: o.i, dmg: self }); } }
-  emit(s, { k: 'shoot', p: o.p, op: o.i, tg: t.i, w: w.n, atk: first.dice.map(d => ({ r: d.r, c: d.c, rr: d.rr })), acc: first.acc, res: out, pb: !!ctx.pb, obsc: !!obs });
+  emit(s, { k: 'shoot', p: o.p, op: o.i, tg: t.i, w: w.n, atk: first.dice.map(d => ({ r: d.r, c: d.c, rr: d.rr, ...(d.mod && d.mod.length ? { mod: d.mod } : {}) })), acc: first.acc, res: out, pb: !!ctx.pb, obsc: !!obs, we: { hit: w.hit, hs, d: w.d, cd: w.cd, atk: w.atk, pi: w.rules.piercing || 0, pc: w.rules.pierceCrit || 0, lt: w.rules.lethal || 6, dv: w.rules.devastating || 0, rn: !!w.rules.rending, sv: !!w.rules.severe } });
   xfGain(s, o, t);
 }
 export function assists(s, x, opp) {
@@ -8135,7 +8142,7 @@ function resolveFight0(s, o, t, w) {
   if (s.fx && isBK(s, o) && hasKw(o, 'STRIKING SCORPION') && !chOff(s, o, 'mandib') && s.act && s.act.op === o.i && t.alive && askYN(s, o.p, 'mandi:' + (s.actSeq || 0) + ':' + o.i + ':' + t.i, 'Mandiblasters: ¿usarlos al inicio de Tirar dados de ataque (2 de daño al enemigo)?', true)) { damage(s, t, 2, o); emit(s, { k: 'feq', op: o.i, id: 'Mandiblasters: 2 de daño' }); if (!t.alive) { emit(s, { k: 'fight', p: o.p, op: o.i, tg: t.i, w: w.n, tw: null, assist: [0, 0], atk: [], def: [], steps: [] }); return; } } // Mandiblasters
   if (s.fx && isES(s, o) && hasKw(o, 'ELUCIA VHANE') && !chOff(s, o, 'dlasers') && s.act && s.act.op === o.i && t.alive && askYN(s, o.p, 'dlas:' + (s.actSeq || 0) + ':' + o.i + ':' + t.i, 'Digital Lasers: ¿usarlos al inicio de Tirar dados de ataque (1 de daño al enemigo)?', true)) { damage(s, t, 1, o); emit(s, { k: 'feq', op: o.i, id: 'Digital Lasers: 1 de daño' }); if (!t.alive) { emit(s, { k: 'fight', p: o.p, op: o.i, tg: t.i, w: w.n, tw: null, assist: [0, 0], atk: [], def: [], steps: [] }); return; } } // Digital Lasers
   const mask = !!(s.fx && isBK(s, o) && hasKw(o, 'HOWLING BANSHEE') && !chOff(s, o, 'bmask') && s.act && s.act.op === o.i && !injured(t)); // Banshee Mask: no acumulable con estar herido
-  const a = rollAttack(s, o, w, Math.max(2, effHit(o, w, 0, s) - aA), o.p, undefined, t);
+  const hsA0 = Math.max(2, effHit(o, w, 0, s) - aA); const a = rollAttack(s, o, w, hsA0, o.p, undefined, t);
   const b = tw ? rollAttack(s, t, tw, Math.max(2, effHit(t, tw, 0, s) + (mask ? 1 : 0) - aB), t.p, undefined, o) : { n: 0, c: 0, dice: [] };
   for (const [x, y, r] of [[o, t, a], [t, o, b]]) if (s.fx && x.alive && isGP(s, y) && x.p !== y.p && tcHit(s, x, 'rust') && r.dice && r.dice.some(d => d.c === 'm')) { const dd = sggIn(s, x) ? 2 : 1; damage(s, x, dd, y); emit(s, { k: 'rust', op: x.i, n: dd }); } // Screaming Rustspikes (Spread the Glorious Gifts: 2)
   let A = { n: a.n, c: a.c }, B = { n: b.n, c: b.c };
@@ -8290,7 +8297,7 @@ function resolveFight0(s, o, t, w) {
     if (hasKw(x, 'SHRIVETALON') && !chOff(s, x, 'horrdis')) horrDism(s, x, y);
   }
   for (const [x, y] of [[o, t], [t, o]]) if (s.fx && isKom(s, x) && idHas(x, 'slasha') && !chOff(s, x, 'datall') && x.alive && y.alive && steps.length) { const dm = 1 + Math.floor(rnd(s) * 3); emit(s, { k: 'feq', op: x.i, id: 'Dat All You Got?: ' + dm + ' de daño a ' + y.name }); damage(s, y, dm, x); }
-  emit(s, { k: 'fight', p: o.p, op: o.i, tg: t.i, w: w.n, tw: tw ? tw.n : null, assist: [aA, aB], atk: a.dice.map(d => ({ r: d.r, c: d.c, rr: d.rr })), def: b.dice.map(d => ({ r: d.r, c: d.c, rr: d.rr })), steps });
+  emit(s, { k: 'fight', p: o.p, op: o.i, tg: t.i, w: w.n, tw: tw ? tw.n : null, assist: [aA, aB], atk: a.dice.map(d => ({ r: d.r, c: d.c, rr: d.rr, ...(d.mod && d.mod.length ? { mod: d.mod } : {}) })), def: b.dice.map(d => ({ r: d.r, c: d.c, rr: d.rr })), steps, sc: [a.n, a.c, b.n, b.c], we: { hit: w.hit, hs: hsA0, d: w.d, cd: w.cd, atk: w.atk, pi: 0, pc: 0, lt: (w.rules && w.rules.lethal) || 6 } });
   if (s.fx && isSF(s, o) && hasKw(o, 'PERSECUTOR') && !chOff(s, o, 'mercast') && o.alive && t.alive && s.act && s.act.op === o.i && !s.act.react && o.castK !== actKey(s, o) && inCZ(s, o, t) && askYN(s, o.p, 'mcast:' + (s.actSeq || 0) + ':' + o.i + ':' + t.i, 'Merciless Castigation: ¿Combatir gratis contra este enemigo?', true)) { o.castK = actKey(s, o); emit(s, { k: 'feq', op: o.i, id: 'Merciless Castigation: Combatir gratis' }); resolveFight0(s, o, t, w); } // Merciless Castigation
   if (s.fx && tw && isWS(s, t) && gamOn(s, t.p, 'wssav') && t.alive && o.alive && inCZ(s, t, o) && !(hasKw(t, 'PACK') && hasKw(t, 'LEADER') && t.protAct) && askYN(s, t.p, 'wssav:' + t.i + ':' + (s.actSeq || 0), 'Savage Fighters: ¿infligir D3+1 de daño a ' + o.name + '?', true)) { const d3 = 1 + Math.floor(rnd(s) * 3) + 1; emit(s, { k: 'feq', op: t.i, id: 'Savage Fighters: ' + d3 + ' de daño' }); damage(s, o, d3, t); } // Savage Fighters
   xfGain(s, o, t);

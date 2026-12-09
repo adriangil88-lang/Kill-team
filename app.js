@@ -2,7 +2,7 @@ import * as E from './engine.js';
 import { NRANGED, NMELEE, NSIZE, NTRAITS, NBEH, NALLEG, nselCount, buildNemesis } from './nemesis.js';
 import * as AI from './ai.js';
 import { createView3D } from './view3d.js';
-const HQ3D = Math.min(screen.width, screen.height) >= 700; /* PC / iPad: calidad máxima */
+const HQ3D = !/[?&]lq=1\b/.test(location.search || ''); /* calidad máxima en todos los dispositivos; ?lq=1 la baja */
 import { createTable } from './sandbox.js';
 import { createGL } from './gl3d.js';
 import { NET as KNET } from './net.js';

@@ -40,7 +40,7 @@ export const LIGHT = n3([-0.45, -0.55, 0.75]);
 const VS_PROP = `attribute vec3 aPos;attribute vec3 aNor;attribute vec2 aUV;
 uniform mat4 uVP,uModel,uLVP;varying vec3 vN,vW;varying vec2 vUV;varying vec4 vL;
 void main(){vec4 w=uModel*vec4(aPos,1.);vW=w.xyz;vN=mat3(uModel)*aNor;vUV=aUV;vL=uLVP*w;gl_Position=uVP*w;}`;
-export const HQ = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) >= 700; /* PC / iPad: calidad máxima (no en móvil) */
+export const HQ = !(typeof location !== 'undefined' && /[?&]lq=1\b/.test(location.search || '')); /* calidad máxima en todos los dispositivos (PC, iPad y móvil); ?lq=1 la baja si el dispositivo no puede */
 const SH_N = HQ ? 4096 : 3072; /* resolución del mapa de sombras */
 const SHADOW_FN = `uniform sampler2D uSh;uniform float uShOn;
 float shadow(vec4 l,float nl){vec3 p=l.xyz/l.w*.5+.5;if(uShOn<.5||p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.)return 1.;float b=.0016+.003*(1.-nl);float s=0.;
