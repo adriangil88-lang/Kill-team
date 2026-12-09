@@ -4691,7 +4691,7 @@ function thruOB(ex, x1, y1, x2, y2, w) { const sp = segSpan(x1, y1, x2, y2, w); 
 function los2d(s, a, b, ex0, skipLo) {
   const walls = sgBox(s, a, b).filter(t => t.t === 'wall' && !(skipLo && t.lo)); let ex = ex0 || null; const kb = bR(b) / RAD; // los puntos del blanco se toman sobre SU peana (25/28/32/40/50 mm)
   if (s.vkp && s.vkp.bars.length) { const nb = s.vkp.bars.filter(w => Math.min(Math.hypot(a.x - w.x, a.y - w.y), Math.hypot(b.x - w.x, b.y - w.y)) - RAD - w.hw <= 1); if (nb.length) ex = (ex || []).concat(nb); } // Barrotes
-  const ta = walls.filter(w => !onTop(a, w) && !onTop(b, w)); if (!ta.length) return true;
+  const SL = 0.03; /* rendijas de ≤0,06" entre dos muros (residuo de la geometría del mapa) no dejan ver: los muros se engrosan 0,03" para la línea de visión */ const ta = walls.filter(w => !onTop(a, w) && !onTop(b, w)).map(w => ({ ...w, x: w.x - SL, y: w.y - SL, w: w.w + 2 * SL, h: w.h + 2 * SL })); if (!ta.length) return true;
   const blk = (px, py) => { for (let i = 0; i < ta.length; i++) { const w = ta[i]; if (segRect(a.x, a.y, px, py, w)) { if (ex && thruOB(ex, a.x, a.y, px, py, w)) continue; return i; } } return -1; }; // índice del muro que tapa la línea (o -1)
   const B = OFF13.map(off => blk(b.x + off[0] * kb, b.y + off[1] * kb)); if (B.some(v => v < 0)) return true;
   // todo tapado con 13 líneas: una rendija estrecha entre dos muros distintos puede dejar pasar alguna línea intermedia de la peana (cualquier parte del blanco)

@@ -1,4 +1,4 @@
-const V='kt-v280',A='kt-assets';
+const V='kt-v281',A='kt-assets';
 const CORE=['./','net.js','es.js','es.json','data.json','weights.json','manifest.webmanifest','index.html','style.css','app.js','engine.js','ai.js','ai_fploy.json','view3d.js','sandbox.js','gl3d.js','fx.js','peerjs.min.js','tutorial.js','dcrop.js','camp.js','nemesis.js','ground.webp','vground.webp','tyground.webp','twground.webp','vwall.webp','vgrate.webp','sk1c.webp','sk1o.webp','sk2c.webp','sk2o.webp','sk3c.webp','sk3o.webp','skb.webp','skt0.webp','skt1.webp','skt2.webp','sks0.webp','sks1.webp','sks2.webp','mesh26.webp','vkt_A.webp','vkt_B.webp','vkt_C.webp','vkt_D.webp','vkt_E.webp','vkt_F.webp','vkt_G.webp','vkt_H.webp','vkt_I.webp','vkt_J.webp','vkt_K.webp','vkt_L.webp','vkt_M.webp','vkt_N.webp','meshes.json','mesh24.webp','mesh25.webp','data.json','weights.json','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const abs=f=>new URL(f,self.registration.scope).href;
