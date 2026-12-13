@@ -4724,7 +4724,7 @@ export function los(s, a, b) {
   const R = RAD, G = GRID, walls = sgBox(s, a, b).filter(t => t.t === 'wall');
   const ha = (a.z || 0) + MINI, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L * 0.45, ny = dx / L * 0.45;
   const floorAt = (x, y) => { let z = 0; for (const h of s.hf) if (!h[3] && Math.hypot(h[0] * G - x, h[1] * G - y) <= 0.36) z = Math.max(z, h[2]); return z; };
-  const near = (p, w) => (p.z || 0) >= 0.45 && Math.max(w.x - p.x, 0, p.x - (w.x + w.w)) ** 2 + Math.max(w.y - p.y, 0, p.y - (w.y + w.h)) ** 2 <= (R + 0.2) ** 2;
+  const near = (p, w) => (p.z || 0) >= 0.45 && Math.max(w.x - p.x, 0, p.x - (w.x + w.w)) ** 2 + Math.max(w.y - p.y, 0, p.y - (w.y + w.h)) ** 2 <= (R + 0.2) ** 2 && !(w.hz != null && w.hz > (p.z || 0) + MINI + 0.02 && rectDist(p.x, p.y, w) > 0.05); // el muro pegado al agente no cuenta solo si es su propio borde/antepecho; uno más alto que su cabeza sí tapa
   const line = (ex, ey, hb) => {
     const hAt = t => ha + (hb - ha) * t;
     for (const w of walls) {
