@@ -410,18 +410,37 @@ function placeBar(s, p, len, wid, type, heavy, extra) { // terreno de equipo: re
   }
   return null;
 }
+const LAD_CACHE = new WeakMap();
+function ladBase(s) { // candidatos geométricos de escalera (independientes de equipo/agentes): pie en suelo libre, cuerpo sin cruzar muros, apoyo en el borde de un nivel ≥2"
+  const key = s.hf; let byT = LAD_CACHE.get(key); if (byT && byT.t === s.terrain) return byT.c; if (!s.hf) return [];
+  const walls = s.terrain.filter(t => t.t === 'wall' || t.t === 'block'); const hf = s.hf.filter(h => h[2] >= 2); const cand = [];
+  const elev = (x, y) => s.hf.some(h => Math.abs(h[0] * GRID - x) < 0.3 && Math.abs(h[1] * GRID - y) < 0.3);
+  const segHit = (x1, y1, x2, y2, w, m) => { const r = { x: w.x - m, y: w.y - m, w: w.w + 2 * m, h: w.h + 2 * m }; let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1; for (const [pp, qq] of [[-dx, x1 - r.x], [dx, r.x + r.w - x1], [-dy, y1 - r.y], [dy, r.y + r.h - y1]]) { if (pp === 0) { if (qq < 0) return false; } else { const u = qq / pp; if (pp < 0) { if (u > t1) return false; if (u > t0) t0 = u; } else { if (u < t0) return false; if (u < t1) t1 = u; } } } return true; };
+  const seen = new Set();
+  for (const h of hf) { const ex = h[0] * GRID, ey = h[1] * GRID;
+    let edge = false; for (let a = 0; a < 8 && !edge; a++) if (!elev(ex + Math.cos(a * Math.PI / 4) * 0.55, ey + Math.sin(a * Math.PI / 4) * 0.55)) edge = true; if (!edge) continue; // solo celdas del borde del nivel elevado
+    const near = walls.filter(w => w.x < ex + 3.6 && w.x + w.w > ex - 3.6 && w.y < ey + 3.6 && w.y + w.h > ey - 3.6);
+    const dW = w => Math.hypot(ex - Math.max(w.x, Math.min(ex, w.x + w.w)), ey - Math.max(w.y, Math.min(ey, w.y + w.h))); const bodyW = near.filter(w => dW(w) > 0.6); // el muro en que se apoya no cuenta como atravesado
+    for (const rr of [1.0, 1.3, 1.6, 1.9, 2.2]) for (let a = 0; a < 16; a++) { const ang = a * Math.PI / 8, x = ex + Math.cos(ang) * rr, y = ey + Math.sin(ang) * rr;
+      if (x < 1 || y < 1 || x > BW - 1 || y > BH - 1) continue; const kk = Math.round(x * 4) + ',' + Math.round(y * 4) + ',' + h[2].toFixed(1); if (seen.has(kk)) continue;
+      if (elev(x, y)) continue; // el pie no puede estar sobre el nivel elevado
+      let ok = true; for (let q = 0.5; q < rr - 0.5 && ok; q += 0.25) if (elev(x + (ex - x) * q / rr, y + (ey - y) * q / rr)) ok = false; if (!ok) continue; // entre el pie y el apoyo no hay otro nivel elevado
+      if (near.some(w => x > w.x - 0.7 && x < w.x + w.w + 0.7 && y > w.y - 0.7 && y < w.y + w.h + 0.7)) continue; // cabe una peana al pie de la escalera
+      const hx = x + (ex - x) * (rr - 0.3) / rr, hy = y + (ey - y) * (rr - 0.3) / rr; // el cuerpo de la escalera no atraviesa otros muros (el que la sostiene sí lo toca)
+      if (bodyW.some(w => segHit(x, y, hx, hy, w, 0.08))) continue;
+      seen.add(kk); cand.push({ x, y, z: h[2], yaw: Math.atan2(ey - y, ex - x), sx: ex, sy: ey }); } }
+  LAD_CACHE.set(key, { t: s.terrain, c: cand }); return cand;
+}
 function placeLadder(s, p, onlyCands) { // escalera apoyada en un elemento con nivel elevado ≥2" (Volkus), en tu territorio y a >2" de otro terreno de equipo
-  if (!s.hf) return null; const walls = s.terrain.filter(t => t.t === 'wall'); const half = (s.dep.ax === 'x' ? BW : BH) / 2;
+  if (!s.hf) return null; const half = (s.dep.ax === 'x' ? BW : BH) / 2;
   const own = (x, y) => (s.dep.ax === 'x' ? (p === 0 ? x < half - 0.5 : x > half + 0.5) : (p === 0 ? y < half - 0.5 : y > half + 0.5));
   const cand = [];
-  for (const h of s.hf) { if (h[2] < 2) continue; const ex = h[0] * GRID, ey = h[1] * GRID;
-    for (const rr of [1.3, 1.7, 2.1]) for (let a = 0; a < 8; a++) { const x = ex + Math.cos(a * Math.PI / 4) * rr, y = ey + Math.sin(a * Math.PI / 4) * rr;
-      if (x < 1 || y < 1 || x > BW - 1 || y > BH - 1 || !own(x, y)) continue;
-      if (walls.some(w => x > w.x - 0.55 && x < w.x + w.w + 0.55 && y > w.y - 0.55 && y < w.y + w.h + 0.55)) continue;
-      if (s.terrain.some(t => t.eq && Math.hypot(x - Math.max(t.x, Math.min(x, t.x + t.w)), y - Math.max(t.y, Math.min(y, t.y + t.h))) <= 2)) continue;
-      if ((s.ladders || []).some(l => Math.hypot(l.x - x, l.y - y) <= 2)) continue;
-      if (s.ops.some(o => o.alive && Math.hypot(o.x - x, o.y - y) < 1.4) || s.objs.some(o => Math.hypot(o.x - x, o.y - y) < 1.4)) continue;
-      cand.push({ x, y, z: h[2], yaw: Math.atan2(ey - y, ex - x), p }); } }
+  for (const c of ladBase(s)) { const x = c.x, y = c.y;
+    if (!own(x, y)) continue;
+    if (s.terrain.some(t => t.eq && Math.hypot(x - Math.max(t.x, Math.min(x, t.x + t.w)), y - Math.max(t.y, Math.min(y, t.y + t.h))) <= 2)) continue;
+    if ((s.ladders || []).some(l => Math.hypot(l.x - x, l.y - y) <= 2)) continue;
+    if (s.ops.some(o => o.alive && Math.hypot(o.x - x, o.y - y) < 1.4) || s.objs.some(o => Math.hypot(o.x - x, o.y - y) < 1.4)) continue;
+    cand.push({ ...c, p }); }
   if (onlyCands) return cand; if (!cand.length) return null; const l = cand[Math.floor(rnd(s) * cand.length)]; (s.ladders || (s.ladders = [])).push(l); return l;
 }
 function addUniEq(s, p, k, late) { // añade una opción de equipo universal con la batalla ya montada (Consideration): cuentas, armas y piezas a colocar en la cola de despliegue de equipo
@@ -4713,7 +4732,7 @@ export function los(s, a, b) {
       let t0 = 0, t1 = 1; const ddx = ex - a.x, ddy = ey - a.y, P = [-ddx, ddx, -ddy, ddy], Q = [a.x - w.x, w.x + w.w - a.x, a.y - w.y, w.y + w.h - a.y]; let hit = true;
       for (let i = 0; i < 4; i++) { if (P[i] === 0) { if (Q[i] < 0) { hit = false; break; } } else { const r = Q[i] / P[i]; if (P[i] < 0) { if (r > t1) { hit = false; break; } if (r > t0) t0 = r; } else { if (r < t0) { hit = false; break; } if (r < t1) t1 = r; } } }
       if (!hit) continue;
-      { const fl = floorAt(w.x + w.w / 2, w.y + w.h / 2); if ((a.z || 0) - fl < WALLH && (b.z || 0) - fl < WALLH) return false; }
+      { const fl = floorAt(w.x + w.w / 2, w.y + w.h / 2); if ((a.z || 0) - fl < WALLH && (b.z || 0) - fl < WALLH) return false; if (w.hz != null && Math.min(hAt(t0), hAt(t1)) < w.hz - 0.02) return false; /* se ve por encima del muro solo si la visual pasa por encima de su coronación (muros de ruinas/fortalezas de 3–5" tapan a un agente en un nivel más bajo) */ }
     }
     for (let t = 0.02; t < 1; t += 0.02) {
       const px = a.x + (ex - a.x) * t, py = a.y + (ey - a.y) * t, h = hAt(t);
